@@ -1,0 +1,33 @@
+# A trial in your own AWS account: the smallest stack, the public trial images, the mock identity
+# and a 14-day key from https://launchpadstudio.net/assistant/trial. Copy to trial.tfvars, fill in,
+# then `infra/scripts/up.sh --no-build trial.tfvars` (README.md). Costs about 7 USD a day plus the
+# model; `infra/scripts/destroy.sh trial.tfvars` removes everything.
+
+name   = "assistant-trial"
+region = "eu-central-1" # a Bedrock region where your account may use the models below
+
+allowed_cidrs = ["0.0.0.0/0"] # or just your office (IPv4)
+
+# The images: public, so nothing to log in to. Pin a release instead of latest if you like.
+image_registry = "public.ecr.aws/launchpadstudio/assistant-release"
+image_tag      = "latest"
+
+# The trial key: better as `export TF_VAR_license_key=aia1...` than written here.
+# license_key = "aia1...."
+
+# The model, in your own account. Enable it first in the Bedrock console ("Model access").
+# Claude: its inference profile id, e.g. from the console's "Cross-region inference" page.
+bedrock_model        = "global.openai.gpt-6.2-sol"
+bedrock_prompt_cache = false # true for Claude; not every model takes cache markers
+embedding_model      = "amazon.titan-embed-text-v2:0"
+
+# Stands in for your product's login: the dev- tokens (README.md) are users. Replace it with your
+# own identity endpoint (identity_url) to try the assistant with your real users.
+deploy_mock_identity = true
+admin_roles          = ["admin"]
+
+destroyable    = true # teardown removes the database and the documents too
+aurora_min_acu = 0.5
+
+budget_usd   = 250
+budget_email = "you@example.com"

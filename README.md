@@ -1,14 +1,45 @@
 # Launchpad assistant: trial kit
 
-Run the embeddable AI assistant on your own machine for 14 days, with your own model, your own
-documents and a sample product to connect it to. Everything runs locally in Docker; nothing is
-sent to us.
+Try the embeddable AI assistant for 14 days with your own model, your own documents and a sample
+product to connect it to. Your data stays in your account or on your machine.
 
-## What you need
+Two ways to run it, both with the same trial key from
+https://launchpadstudio.net/assistant/trial (your e-mail is all it takes; the key appears at once):
+
+- **In your own AWS account** (recommended): the same stack a customer runs, with Amazon Bedrock
+  as the model. When the trial ends, subscribe on AWS Marketplace and keep the deployment.
+- **On your laptop** with Docker: the quickest look, with OpenAI, Anthropic, Bedrock or a local
+  Ollama model.
+
+## In your AWS account
+
+You need the AWS CLI signed in to your account, Terraform 1.10 or newer, and access to a Bedrock
+chat model and `amazon.titan-embed-text-v2:0` in your region (Bedrock console, "Model access").
+The stack costs about 7 USD a day plus the model.
+
+```bash
+git clone https://github.com/Farmoi-Oy/launchpad-trial-kit && cd launchpad-trial-kit
+infra/scripts/create-state-bucket.sh my-assistant-trial-state eu-central-1   # once
+terraform -chdir=infra init -backend-config=bucket=my-assistant-trial-state \
+  -backend-config=region=eu-central-1 -backend-config=key=trial/terraform.tfstate
+cp infra/trial.tfvars.example trial.tfvars                                    # set region, model, e-mail
+export TF_VAR_license_key=aia1...                                             # your trial key
+infra/scripts/up.sh --no-build trial.tfvars
+```
+
+It takes about 20 minutes and prints the assistant's URLs. The dev tokens listed under "Start"
+below are its users. `infra/scripts/destroy.sh trial.tfvars` removes everything.
+
+**To buy:** subscribe to the Launchpad assistant on AWS Marketplace, set
+`marketplace_product_sku` in `trial.tfvars` in place of the key, and run `up.sh --no-build` again.
+Your data and settings stay.
+
+## On your laptop
+
+### What you need
 
 - Docker with Compose v2, about 4 GB of free memory (8 GB more for a local model).
-- A trial key: enter your e-mail at https://launchpadstudio.net/assistant/trial and it is shown
-  at once. No account, no waiting.
+- Your trial key (above).
 - A model. Pick the preset that fits what you have:
 
 | Preset | Keys you need | Notes |
@@ -18,7 +49,7 @@ sent to us.
 | `anthropic` | an Anthropic key and an OpenAI key | Best answers; Anthropic has no embeddings, so documents use OpenAI |
 | `ollama` | none | Runs locally; slower and weaker with tools, needs ~8 GB more memory |
 
-## Start
+### Start
 
 About five minutes, plus the first image download.
 
@@ -48,7 +79,7 @@ tokens too:
 
 Tenants never see each other's chats, documents or tasks.
 
-## Explore
+### Explore
 
 | Try | Where |
 | --- | --- |
@@ -87,18 +118,19 @@ fresh with `docker compose down -v` and copy them in once more.
 - **Knowledge.** Clean, current documents beat many documents. If answers cite unrelated text,
   raise `AIA_KNOWLEDGE_MIN_SCORE`.
 
-## Stop, reset
+### Stop, reset
 
 `docker compose down` stops it and keeps your data; `docker compose down -v` deletes it.
 
 ## After the trial
 
-The license ends after 14 days: new questions are refused, nothing else changes. To keep it, or
-to run it in your own cloud for your users, book a pilot: https://launchpadstudio.net/assistant.
-A pilot is four weeks on one of your real workflows, with our help, credited against setup.
+After 14 days the assistant stops taking new questions; your chats and documents stay. To keep
+it, subscribe on AWS Marketplace (above). For help fitting it to one of your real workflows,
+book a pilot: https://launchpadstudio.net/assistant. A pilot is four weeks with our help,
+credited against setup.
 
 ## Terms
 
-This kit's files (compose file, presets, configs, this README) are MIT licensed: change them as
+This kit's files (compose file, Terraform, presets, configs, this README) are MIT licensed: change them as
 you like. The images they run are not: they are licensed to you for evaluation under
 [TRIAL-LICENSE.md](TRIAL-LICENSE.md).
