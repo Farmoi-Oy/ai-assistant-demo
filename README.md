@@ -23,7 +23,7 @@ sent to us.
 About five minutes, plus the first image download.
 
 ```bash
-git clone https://github.com/Farmoi-Oy/launchpad-trial-kit && cd launchpad-trial-kit
+git clone https://github.com/Farmoi-Oy/ai-assistant-demo && cd ai-assistant-demo
 cp .env.example .env   # paste your trial key (step 1) and your OpenAI key (step 2)
 docker compose up -d --wait
 ```
