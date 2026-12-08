@@ -1,0 +1,5 @@
+{
+  "sources": [
+    { "name": "demo", "kind": "http", "file": "demo-skill.json", "roles": ["member"] }
+  ]
+}

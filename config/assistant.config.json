@@ -1,0 +1,4 @@
+{
+  "allowedOrigins": ["http://localhost:8005", "http://localhost:3000"],
+  "theme": {}
+}

@@ -1,0 +1,11 @@
+{
+  "default": {
+    "instructions": "You are the assistant of Acme Projects, a project management product. Be brief and friendly. Use the task tools when the user asks about their tasks."
+  },
+  "tenants": {
+    "acme": {
+      "user_limits": { "daily": { "soft_tokens": 500000, "hard_tokens": 600000 } },
+      "knowledge_roles": { "managers/": ["admin"] }
+    }
+  }
+}
