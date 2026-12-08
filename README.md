@@ -7,9 +7,8 @@ sent to us.
 ## What you need
 
 - Docker with Compose v2, about 4 GB of free memory (8 GB more for a local model).
-- An AWS account and the AWS CLI: the images are pulled from our registry with it.
-- Your trial e-mail with the registry, version and license key. Ask for one at
-  https://launchpadstudio.net with your AWS account id; we let that account pull the images.
+- A trial key: enter your e-mail at https://launchpadstudio.net/assistant/trial and it is shown
+  at once. No account, no waiting.
 - A model. Pick the preset that fits what you have:
 
 | Preset | Keys you need | Notes |
@@ -21,19 +20,16 @@ sent to us.
 
 ## Start
 
-About five minutes once you have the trial e-mail, plus the first image download.
+About five minutes, plus the first image download.
 
-1. `cp .env.example .env`, then fill in step 1 (from the e-mail) and your OpenAI key in step 2.
-   For another preset, copy its block from `presets/` over step 2.
-2. Log Docker in to our registry with your AWS account (the login lasts 12 hours). With
-   `AIA_REGISTRY=123456789012.dkr.ecr.eu-north-1.amazonaws.com/launchpad`, that is:
+```bash
+git clone https://github.com/Farmoi-Oy/launchpad-trial-kit && cd launchpad-trial-kit
+cp .env.example .env   # paste your trial key (step 1) and your OpenAI key (step 2)
+docker compose up -d --wait
+```
 
-   ```bash
-   aws ecr get-login-password --region eu-north-1 \
-     | docker login --username AWS --password-stdin 123456789012.dkr.ecr.eu-north-1.amazonaws.com
-   ```
-
-3. `docker compose up -d --wait` (with the `ollama` preset: `docker compose --profile ollama up -d --wait`).
+For another preset, copy its block from `presets/` over step 2 of `.env`. With the `ollama`
+preset, start with `docker compose --profile ollama up -d --wait`.
 
 Everything listens on 127.0.0.1 only. Your `~/.aws` is mounted read-only into the two services
 that call a model (for the `bedrock` preset) and nowhere else.

@@ -1,8 +1,8 @@
 # The Launchpad assistant on your machine, for a 14-day trial. Start it with `docker compose up`
 # (see README.md). Every setting is in .env; this file only wires the services together.
 #
-# The images come from our registry (AIA_REGISTRY), which lets your AWS account pull once your
-# trial is approved. AIA_VERSION picks the release.
+# The images come from our public registry, no account needed; they run with the trial key from
+# https://launchpadstudio.net/assistant/trial. AIA_VERSION pins a release (default: the latest).
 
 x-service: &service
   # Everything in .env reaches every service, so any AIA_ setting can be tried (README.md lists
@@ -50,7 +50,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # Stands in for S3 and SQS, so nothing here needs an AWS account except Bedrock. Published so a
+  # Stands in for S3 and SQS, so nothing here needs an AWS account (only the bedrock preset does). Published so a
   # browser can upload attachments, and you can drop files in the knowledge folder (README.md).
   aws-emulator:
     image: ministackorg/ministack:1.5.43
@@ -82,7 +82,7 @@ services:
 
   # One-shot: creates the tables, then exits.
   migrate:
-    image: ${AIA_REGISTRY:?set AIA_REGISTRY in .env}/platform-service:${AIA_VERSION:?set AIA_VERSION in .env}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/platform-service:${AIA_VERSION:-latest}
     command: ["run", "aia_adapters_postgres.migrate:main", "postgresql://aia_owner:aia_owner@postgres:5432/aia"]
     depends_on: { postgres: { condition: service_healthy } }
     restart: "no"
@@ -90,7 +90,7 @@ services:
   # Stands in for your product's login: answers who a token belongs to. The dev tokens are in
   # README.md. In a real deployment your backend answers this (one endpoint).
   mock-identity:
-    image: ${AIA_REGISTRY}/mock-identity:${AIA_VERSION}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/mock-identity:${AIA_VERSION:-latest}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 5s
@@ -99,7 +99,7 @@ services:
 
   # Stands in for your product's API: tasks the assistant can list, create and close as tools.
   demo-app:
-    image: ${AIA_REGISTRY}/demo-app:${AIA_VERSION}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/demo-app:${AIA_VERSION:-latest}
     ports: ["127.0.0.1:8004:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
@@ -109,7 +109,7 @@ services:
 
   agent-service:
     <<: *service
-    image: ${AIA_REGISTRY}/agent-service:${AIA_VERSION}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/agent-service:${AIA_VERSION:-latest}
     environment:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://agent_rw:agent_rw@postgres:5432/aia
@@ -126,7 +126,7 @@ services:
   # The public API (http://localhost:8002/docs). Your product talks to this one.
   platform-service:
     <<: *service
-    image: ${AIA_REGISTRY}/platform-service:${AIA_VERSION}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/platform-service:${AIA_VERSION:-latest}
     environment:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://platform_rw:platform_rw@postgres:5432/aia
@@ -143,7 +143,7 @@ services:
   # Reads and indexes documents: drop files in the knowledge folder (README.md, "Knowledge").
   ingest-worker:
     <<: *service
-    image: ${AIA_REGISTRY}/ingest-worker:${AIA_VERSION}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/ingest-worker:${AIA_VERSION:-latest}
     command: ["run", "aia_ingest_worker.__main__:main"]
     environment:
       <<: *wiring
@@ -158,7 +158,7 @@ services:
 
   # The chat UI, and a demo product page with the assistant embedded: http://localhost:8005/demo
   web-host:
-    image: ${AIA_REGISTRY}/web-host:${AIA_VERSION}
+    image: ${AIA_REGISTRY:-public.ecr.aws/launchpadstudio/assistant-release}/web-host:${AIA_VERSION:-latest}
     environment:
       PLATFORM_URL: http://platform-service:8000
       ASSISTANT_CONFIG: /config/assistant.config.json
