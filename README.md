@@ -2,10 +2,7 @@
 
 # Launchpad Assistant: Demo Kit
 
-**An embeddable AI assistant for software products, running on your machine in five minutes.**
-
-Answers from your documents with citations · acts through your product's API with confirmation ·
-multi-tenant · works with your own model
+**An embeddable AI assistant for your software product, running on your machine in five minutes.**
 
 [![Kit license: MIT](https://img.shields.io/badge/kit%20license-MIT-blue.svg)](LICENSE)
 [![Images: 14-day trial](https://img.shields.io/badge/images-14--day%20trial-orange.svg)](TRIAL-LICENSE.md)
@@ -21,56 +18,39 @@ multi-tenant · works with your own model
 
 ---
 
-## Contents
-
-- [What you get](#what-you-get)
 - [Quick start](#quick-start)
-- [Choose a model](#choose-a-model)
 - [Try it](#try-it)
 - [How it fits together](#how-it-fits-together)
-- [Configuration](#configuration)
-- [Add your own documents](#add-your-own-documents)
-- [Connect your own product](#connect-your-own-product)
+- [Make it yours](#make-it-yours)
+- [Choose a model](#choose-a-model)
+- [Optional: see it inside a real app (InvenTree)](#optional-see-it-inside-a-real-app-inventree)
 - [Troubleshooting](#troubleshooting)
-- [Stop and reset](#stop-and-reset)
 - [After the trial](#after-the-trial)
-- [Privacy](#privacy)
-- [License](#license)
 
 ## What you get
 
-The Launchpad Assistant is an AI assistant that software vendors embed in their own product. This
-kit runs the full product locally, next to a sample product it is already connected to, so you can
-judge it on your own questions, documents and model.
-
 | | |
 | --- | --- |
-| **Knowledge with citations** | Answers from PDFs, Word, Markdown and text files, and shows the passage it used. Folders can be limited to roles. |
-| **Actions in your product** | Calls your product's API as the signed-in user, through your own permissions. Writes ask the user to confirm first. |
-| **Multi-tenant** | Each tenant has its own chats, documents, instructions and limits. |
+| **Answers with citations** | From your documents (PDF, Word, Markdown, text). Folders can be limited to roles. |
+| **Actions** | Calls your API, MCP servers and functions of the page it is embedded in, as the signed-in user. Writes ask the user first. |
+| **Multi-tenant** | Each of your customers has separate chats, documents, instructions and limits. |
 | **Your model** | OpenAI, Claude on Amazon Bedrock, the Anthropic API, or a local model with Ollama. |
-| **Controls** | Per-user token caps, run limits, tool allow-lists, and tracing to your own Langfuse. |
-| **Standalone API** | Everything the chat panel does is a documented HTTP API your product can call directly. |
+| **API first** | Everything the chat panel does is a documented HTTP API. |
 
 ## Quick start
 
-**Requirements:** Docker with Compose v2, about 4 GB of free memory (8 GB more for a local
-model), and a trial key.
+**Requirements:** Docker with Compose v2 and about 4 GB of free memory.
 
-1. **Get a trial key.** Enter your work email at
-   [launchpadstudio.net/assistant/trial](https://launchpadstudio.net/assistant/trial). The key is
-   shown at once and is valid for 14 days.
+1. **Get a trial key** at [launchpadstudio.net/assistant/trial](https://launchpadstudio.net/assistant/trial). It is shown at once and lasts 14 days.
 
-2. **Clone and configure.**
+2. **Configure.**
 
    ```bash
-   git clone https://github.com/Farmoi-Oy/ai-assistant-demo
-   cd ai-assistant-demo
+   git clone https://github.com/Farmoi-Oy/ai-assistant-demo && cd ai-assistant-demo
    cp .env.example .env
    ```
 
-   In `.env`, paste your trial key into `AIA_LICENSE_KEY` (step 1) and an OpenAI key into
-   `AIA_OPENAI_API_KEY` (step 2). For another provider, see [Choose a model](#choose-a-model).
+   In `.env`, set `AIA_LICENSE_KEY` and `AIA_OPENAI_API_KEY`. For another provider, see [Choose a model](#choose-a-model).
 
 3. **Start.**
 
@@ -78,192 +58,221 @@ model), and a trial key.
    docker compose up -d --wait
    ```
 
-   The first start downloads the images, which takes a few minutes.
+   The first start downloads the images (a few minutes) and indexes the sample documents.
 
-4. **Open [http://localhost:8005/demo](http://localhost:8005/demo).**
-
-## Choose a model
-
-Each preset in [`presets/`](presets) is a block to copy over step 2 of `.env`.
-
-| Preset | You need | Best for |
-| --- | --- | --- |
-| [`openai`](presets/openai.env) *(default)* | One OpenAI key | The quickest start: chat and documents on one key |
-| [`bedrock`](presets/bedrock.env) | An AWS account with the model enabled in the Bedrock console | The setup closest to production on AWS |
-| [`anthropic`](presets/anthropic.env) | An Anthropic key, plus an OpenAI key for document search | The best answers and tool use |
-| [`ollama`](presets/ollama.env) | Nothing extra; about 8 GB more memory | Fully offline use; slower and less reliable with tools |
-
-With `ollama`, start with `docker compose --profile ollama up -d --wait`. The model is pulled on
-the first start.
-
-With `bedrock`, your `~/.aws` folder is mounted read-only into the two services that call the
-model, and into nothing else.
+4. **Open [localhost:8080](http://localhost:8080).**
 
 ## Try it
 
-The demo page is a sample product with the assistant embedded. Ask:
+The playground is a plain page with the assistant embedded. Its left panel switches the signed-in user and lists prompts to copy.
 
-- *"What are my open tasks?"* to see it read from the product's API.
-- *"Create a task to review the Q3 plan"* to see a write that asks for confirmation first.
-- A question about one of your own documents, after [adding it](#add-your-own-documents).
-
-The page switches between a member and an admin of the tenant `acme`. The API accepts these
-tokens too:
-
-| Token | Tenant | Roles |
+| Try | Ask | What happens |
 | --- | --- | --- |
-| `dev-acme-member` | acme | member |
-| `dev-acme-admin` | acme | member, admin |
-| `dev-globex-member` | globex | member |
+| Knowledge | *What can I spend on a hotel in Berlin?* | An answer with a citation from [`knowledge/acme/`](knowledge/acme) |
+| Your API | *Save a note: call the Berlin hotel on Friday* | Asks you to confirm, then calls the sample API. Check with *What are my notes?* |
+| MCP server | *What time is it in Tokyo?* | Calls `current_datetime` on the sample MCP server |
+| Page tools | *Make this page green* · *Show a banner saying the release is ready* | The page itself changes. The banner asks first |
+| Roles | *What is the salary band for a senior engineer?* | Ada (admin) gets the answer. Alice (member) cannot read the managers' folder |
+| Tenants | Any question, as Bob | Bob's company (`globex`) has its own documents, notes and chats |
 
-Tenants are fully separated: switch to `globex` and the chats, documents and tasks of `acme` are
-out of reach.
+| User | Token | Tenant | Roles |
+| --- | --- | --- | --- |
+| Alice | `dev-acme-member` | acme | member |
+| Ada | `dev-acme-admin` | acme | member, admin |
+| Bob | `dev-globex-member` | globex | member |
 
-**API reference:** [http://localhost:8002/docs](http://localhost:8002/docs). Click *Authorize*
-and use one of the tokens above.
+**API:** [localhost:8002/docs](http://localhost:8002/docs). Click *Authorize* and use a token above.
+
+**Traces:** uncomment the three `AIA_LANGFUSE_` lines in `.env`, then run `docker compose --profile tracing up -d --wait`. Each run's model calls, tool calls, passages and token counts are at [localhost:3001](http://localhost:3001) (`dev@example.com` / `dev-password`).
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-  user([User]) --> web["Chat panel<br/>web-host :8005"]
-  demo["Sample product<br/>demo-app :8004"] -. embeds .-> web
-  web --> api["Platform API<br/>:8002"]
-  api --> agent["Agent service"]
-  agent --> model[("Your model<br/>OpenAI · Bedrock · Anthropic · Ollama")]
-  agent -- "tools, as the user" --> demo
+  page["Your page<br/>playground :8080"] -- "embed.js + user token" --> web["Chat panel<br/>web-host :8005"]
+  web --> api["Platform API :8002"]
   api --> id["Identity endpoint<br/>mock-identity"]
-  ingest["Ingest worker"] --> db[("Postgres + pgvector")]
-  agent --> db
-  api --> db
-  s3[("Document storage<br/>local S3 :4566")] --> ingest
+  api --> agent["Agent service"]
+  agent --> model[("Your model")]
+  agent -- "as the user" --> tools["Your API + MCP server<br/>sample-tools"]
+  agent --> db[("Postgres + pgvector")]
+  docs["knowledge/"] --> s3[("Document storage")] --> ingest["Ingest worker"] --> db
 ```
 
-| Service | Role | Port (localhost only) |
+| Service | What it is | In production |
 | --- | --- | --- |
-| `web-host` | The chat panel your product embeds | 8005 |
-| `platform-service` | The public API: chats, runs, documents, privacy | 8002 |
-| `agent-service` | Runs the assistant: model, tools, knowledge search | internal |
-| `ingest-worker` | Reads, chunks and indexes documents | internal |
-| `demo-app` | A sample product with tasks, standing in for yours | 8004 |
-| `mock-identity` | Stands in for your identity endpoint, which tells the assistant who a token belongs to | internal |
-| `postgres` | Chats, runs and the vector index | internal |
-| `aws-emulator` | Local S3 and queues for documents | 4566 |
+| `playground` | A page that embeds the assistant ([`playground/index.html`](playground/index.html)) | Your product |
+| `web-host` | The chat panel (`/embed`) and the script that connects a page to it (`/embed.js`) | Ours |
+| `platform-service` | The public API: chats, runs, documents, privacy | Ours |
+| `agent-service` | Runs the assistant: model, tools, knowledge search | Ours |
+| `ingest-worker` | Reads, chunks and indexes documents | Ours |
+| `mock-identity` | Says who a token belongs to | Your endpoint |
+| `sample-tools` | A sample API and MCP server ([`sample-tools/server.py`](sample-tools/server.py)) | Your APIs and MCP servers |
+| `knowledge` | Copies [`knowledge/`](knowledge) into document storage, then exits | Your documents |
+| `postgres`, `aws-emulator` | Database and local S3 | Your cloud's |
 
-In production, your product replaces `demo-app`, your identity endpoint replaces `mock-identity`,
-and the same images run in your own cloud account or cluster.
+Ports listen on `127.0.0.1` only. In production the same images run in your own cloud account or cluster.
 
-## Configuration
+## Make it yours
 
-| To change | Edit | Then |
+### Documents
+
+Put files in `knowledge/<tenant>/` and run `docker compose up knowledge`. They are indexed within seconds. Files under `managers/` are for the `admin` role only (`knowledge_roles` in [`config/tenant-settings.json`](config/tenant-settings.json)). Delete the samples to try only your own.
+
+### Instructions and limits
+
+[`config/tenant-settings.json`](config/tenant-settings.json) holds, per tenant, the instructions (two or three sentences about your product go a long way), token caps and folder access. Run `docker compose restart` after a change.
+
+### Tools
+
+| Kind | Where | Example |
 | --- | --- | --- |
-| The model or provider | `.env` step 2, or a preset | `docker compose up -d` |
-| Instructions, token caps and folder access per tenant | [`config/tenant-settings.json`](config/tenant-settings.json) | `docker compose restart` |
-| Tools the assistant may call (HTTP APIs, MCP servers) | [`config/tools.json`](config/tools.json), [`config/demo-skill.json`](config/demo-skill.json) | `docker compose restart` |
-| Knowledge search, tools, caps, run limits, uploads, tracing | `.env` step 3, every setting listed with its default and a hint | `docker compose up -d` |
-| A specific release instead of the latest | `AIA_VERSION` in `.env` | `docker compose up -d` |
+| Your HTTP API | A manifest per API, listed in [`config/tools.json`](config/tools.json) | [`config/notes-skill.json`](config/notes-skill.json) |
+| MCP server | A URL in [`config/tools.json`](config/tools.json) | The `sample` source in the same file |
+| Page tools | Functions of the embedding page, sent with each message | `hostFunctions` in [`playground/index.html`](playground/index.html) |
 
-**Tips for the best results**
+Server tools receive the verified tenant and user in the `X-Assistant-Tenant` and `X-Assistant-User` headers, or the user's own token with `"auth": {"mode": "user_token"}`. Run `docker compose restart` after changing `config/`. To change the sample server, edit [`sample-tools/server.py`](sample-tools/server.py) and run `docker compose up -d --build sample-tools`.
 
-- **Model.** Claude Sonnet, on Anthropic or Bedrock, gives the best answers and tool use. Small
-  local models answer well but call tools less reliably.
-- **Instructions.** Two or three sentences about your product and its users, in `instructions`,
-  go a long way.
-- **Knowledge.** Clean, current documents beat many documents. If answers cite unrelated text,
-  raise `AIA_KNOWLEDGE_MIN_SCORE`.
+### Embedding
 
-## Add your own documents
+```html
+<iframe id="assistant" src="https://assistant.example.com/embed"></iframe>
+<script type="module">
+  import { connectAssistantFrame } from "https://assistant.example.com/embed.js";
 
-Copy files into a tenant's knowledge folder. They are indexed within 30 seconds:
+  connectAssistantFrame(document.getElementById("assistant"), {
+    assistantOrigin: "https://assistant.example.com",
+    getToken: () => currentUser.token, // your signed-in user's own token
+    hostFunctions: [],                 // optional page tools
+  });
+</script>
+```
+
+Add your page's origin to `allowedOrigins` in [`config/assistant.config.json`](config/assistant.config.json). The same file sets the name, colors and suggested prompts.
+
+### Identity
+
+The assistant has no login of its own. It sends the user's token to one endpoint of yours, which answers who the user is:
+
+```json
+{
+  "user_id": "u_alice",
+  "tenant_id": "acme",
+  "roles": ["member"],
+  "display_name": "Alice",
+  "expires_at": "2026-12-31T12:00:00Z"
+}
+```
+
+Set `AIA_IDENTITY_URL` in `compose.yaml` to your endpoint. The InvenTree example below has a complete one.
+
+### Settings
+
+Step 3 of `.env` lists the useful settings with their defaults: knowledge search, tools, token caps, run limits, uploads and tracing. `AIA_VERSION` pins a release.
+
+## Choose a model
+
+Copy one preset from [`presets/`](presets) over step 2 of `.env`.
+
+| Preset | You need | Notes |
+| --- | --- | --- |
+| [`openai`](presets/openai.env) *(default)* | An OpenAI key | Quickest: one key for chat and documents |
+| [`anthropic`](presets/anthropic.env) | An Anthropic key and an OpenAI key | Best answers and tool use. OpenAI embeds the documents |
+| [`bedrock`](presets/bedrock.env) | An AWS account with the model enabled | Closest to production on AWS. Your `~/.aws` is mounted read-only |
+| [`ollama`](presets/ollama.env) | About 8 GB more memory | Fully local. Start with `--profile ollama`. Weaker with tools |
+
+After changing the embedding model, re-index: `docker compose down -v`, then start again.
+
+## Optional: see it inside a real app (InvenTree)
+
+> **Opt-in.** This runs [InvenTree](https://inventree.org), an open-source inventory system (MIT), with its demo dataset and the assistant docked beside it. It needs about 4 GB more memory, and the first start takes 5 to 10 minutes. InvenTree is an independent project, not affiliated with Launchpad Studio.
 
 ```bash
-aws --endpoint-url http://localhost:4566 s3 cp handbook.pdf s3://aia-documents/acme/knowledge/
+inventree/run.sh                                # start; uses the same .env
+inventree/reset.sh                              # restore the starting data
+docker compose -f inventree/compose.yaml down   # stop; add -v to delete everything
 ```
 
-Files under `knowledge/managers/` are readable only by the `admin` role (`knowledge_roles` in
-`config/tenant-settings.json`). Ask the member and the admin the same question to see the
-difference. Users can also attach files to a single chat.
+Open [build order BO0011](http://localhost:8100/assistant/web/manufacturing/build-order/11) and sign in as `purchaser` / `purchaser-demo-1`.
 
-If you change the embedding model (`AIA_EMBEDDING_MODEL`), index the documents again: run
-`docker compose down -v`, start again, and copy them in once more.
+| Ask | What happens |
+| --- | --- |
+| *Can we build 20 more of this?* | Checks the bill of materials against stock and lists the short parts |
+| *What's our reorder rule for these?* | Answers from the company's reorder policy, with a citation |
+| *Order the missing parts from our preferred supplier.* | A confirm card, then a purchase order in InvenTree |
+| *Show me everything below minimum stock.* | Opens InvenTree's parts table, filtered |
+| Sign in as `viewer` and ask it to order | Explains that the role does not allow it |
 
-## Connect your own product
+The other logins are `viewer`, `planner` and `admin`, each with the password `<login>-demo-1`. Use a strong model here, such as Claude through Anthropic or Bedrock.
 
-Copy [`config/demo-skill.json`](config/demo-skill.json), point it at your product's API, and add
-it to [`config/tools.json`](config/tools.json). The assistant then works in your product with the
-signed-in user's own permissions. Remote MCP servers are configured in the same file.
+[`inventree/`](inventree) is a complete reference integration:
+
+| Part | File |
+| --- | --- |
+| Identity endpoint: InvenTree user to tenant and roles | [`plugin/inventree_ai_assistant/identity.py`](inventree/plugin/inventree_ai_assistant/identity.py) |
+| Server tools over InvenTree's API, as the user | [`plugin/inventree_ai_assistant/tools.py`](inventree/plugin/inventree_ai_assistant/tools.py) |
+| Page tools: read the current page, open tables and forms | [`shell/inventree.ts`](inventree/shell/inventree.ts), [`shell/forms.ts`](inventree/shell/forms.ts) |
+| The dock beside the app | [`shell/shell.ts`](inventree/shell/shell.ts) |
+| Instructions, tools and roles | [`config/`](inventree/config) |
 
 ## Troubleshooting
 
 <details>
-<summary><b>An image fails to download ("failed to resolve reference" or "no matching manifest")</b></summary>
+<summary><b>An image fails to download</b></summary>
 
-Run `docker compose pull` to get the latest images. If you set `AIA_REGISTRY` or `AIA_VERSION` in
-`.env`, check that they name a registry and release that exist, or remove them to use the defaults.
+Run `docker compose pull`. If you set `AIA_REGISTRY` or `AIA_VERSION` in `.env`, check them or remove them.
 </details>
 
 <details>
-<summary><b>The assistant says the license is invalid or has expired</b></summary>
+<summary><b>The license is invalid or has expired</b></summary>
 
-Check that `AIA_LICENSE_KEY` in `.env` holds the whole key on one line, then run
-`docker compose up -d`. Keys last 14 days from issue; for more time, [book a pilot](https://launchpadstudio.net/assistant).
+Check that `AIA_LICENSE_KEY` holds the whole key on one line, then run `docker compose up -d`. For more time, [book a pilot](https://launchpadstudio.net/assistant).
+</details>
+
+<details>
+<summary><b>Answers cite nothing, or the wrong text</b></summary>
+
+`docker compose logs ingest-worker` shows what was indexed. Lower `AIA_KNOWLEDGE_MIN_SCORE` for more passages, or raise it for stricter ones.
 </details>
 
 <details>
 <summary><b>Bedrock returns AccessDenied</b></summary>
 
-Enable the model in the Bedrock console for the region in `.env`, and check that your `~/.aws`
-profile can call it: `aws bedrock-runtime converse --model-id <model> --messages '[{"role":"user","content":[{"text":"hi"}]}]'`.
+Enable the model in the Bedrock console for the region in `.env`, and check your profile: `aws bedrock-runtime converse --model-id <model> --messages '[{"role":"user","content":[{"text":"hi"}]}]'`.
 </details>
 
 <details>
 <summary><b>A port is already in use</b></summary>
 
-Another program is using 8002, 8004, 8005 or 4566. Stop it, or change the left-hand port under
-`ports:` in `compose.yaml`.
+The kit uses 8080, 8002, 8005 and 4566 (InvenTree adds 8100, 8105 and 8106). Stop the other program, or change the left-hand port under `ports:` in the compose file.
 </details>
 
 <details>
-<summary><b>Answers are slow or tools are not called (Ollama)</b></summary>
+<summary><b>Anything else</b></summary>
 
-Local models are slower and less reliable with tools. Try a larger model in `.env`, or one of the
-hosted presets for a fair comparison.
-</details>
-
-<details>
-<summary><b>Something else</b></summary>
-
-`docker compose ps` shows which service is unhealthy, and `docker compose logs <service>` shows
-why. If you are stuck, [open an issue](../../issues) with the output.
+`docker compose ps` shows which service is unhealthy, and `docker compose logs <service>` shows why. Still stuck? [Open an issue](../../issues) with the output.
 </details>
 
 ## Stop and reset
 
 ```bash
-docker compose down      # stop, keep your chats and documents
+docker compose down      # stop, keep chats and documents
 docker compose down -v   # stop and delete everything
 ```
 
 ## After the trial
 
-When the key expires, the assistant stops answering new questions; your data stays where it is.
+When the key expires, the assistant stops taking new questions, and your data stays where it is.
 
-To run it for your users, in your own cloud, [book a pilot](https://launchpadstudio.net/assistant):
-four weeks on one of your real workflows, with our help, credited against setup. Licenses are a
-flat yearly price per product with unlimited users.
+To run it for your users, [book a pilot](https://launchpadstudio.net/assistant): four weeks on one of your real workflows, with our help, credited against setup. Licenses are a flat yearly price per product, with unlimited users.
 
 ## Privacy
 
-Everything runs on your machine and listens on `127.0.0.1` only. The kit sends your data to the
-model provider you configure and to nobody else; the license check runs locally.
+Everything runs on your machine. Your data goes only to the model provider you configure, and the license check runs offline.
 
 ## License
 
-The files in this repository (compose file, presets, configuration and this README) are
-[MIT licensed](LICENSE): adapt them freely.
-
-The container images they run are proprietary and licensed for evaluation under the
-[trial license](TRIAL-LICENSE.md) and our [Software License Terms](https://launchpadstudio.net/legal/eula).
+The files in this repository are [MIT licensed](LICENSE). The container images are proprietary and licensed for evaluation under the [trial license](TRIAL-LICENSE.md) and our [Software License Terms](https://launchpadstudio.net/legal/eula).
 
 ---
 

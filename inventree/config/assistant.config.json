@@ -1,0 +1,12 @@
+{
+  "allowedOrigins": ["http://localhost:8100"],
+  "resumeChat": true,
+  "debug": false,
+  "branding": { "name": "Assistant" },
+  "suggestions": [
+    "Can we build 20 more of this?",
+    "What's our reorder rule for these?",
+    "Show me everything below minimum stock."
+  ],
+  "theme": {}
+}

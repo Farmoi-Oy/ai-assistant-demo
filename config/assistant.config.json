@@ -1,4 +1,16 @@
 {
-  "allowedOrigins": ["http://localhost:8005", "http://localhost:3000"],
+  "allowedOrigins": [
+    "http://localhost:8080",
+    "http://127.0.0.1:8080"
+  ],
+  "resumeChat": true,
+  "branding": {
+    "name": "Assistant"
+  },
+  "suggestions": [
+    "What can I spend on a hotel in Berlin?",
+    "Save a note: call the Berlin hotel on Friday",
+    "What time is it in Tokyo?"
+  ],
   "theme": {}
 }

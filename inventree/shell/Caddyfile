@@ -1,0 +1,41 @@
+# InvenTree's reverse proxy, cut down from its own container setup (contrib/container/Caddyfile):
+# static and media files from the data volume, everything else to the server. Under /assistant/
+# it also serves our page with InvenTree and the assistant side by side (../shell).
+:80 {
+	encode gzip
+
+	redir /assistant /assistant/web/home
+
+	handle /assistant/config.json {
+		header Content-Type application/json
+		respond `{"assistantUrl": "{$AI_ASSISTANT_URL}"}`
+	}
+
+	# Whatever InvenTree address follows /assistant is the same page, which shows that address.
+	handle /assistant/* {
+		root * /srv
+		header Cache-Control no-cache
+		@page not path /assistant/shell.js
+		rewrite @page /assistant/index.html
+		file_server
+	}
+
+	handle_path /static/* {
+		root * /var/www/inventree-data/static
+		file_server
+	}
+
+	handle_path /media/* {
+		forward_auth inventree-server:8000 {
+			uri /auth/
+		}
+		root * /var/www/inventree-data/media
+		file_server
+	}
+
+	reverse_proxy inventree-server:8000 {
+		# InvenTree refuses to be shown in any frame. Our page, on InvenTree's own address,
+		# frames it; pages of other addresses still cannot.
+		header_down X-Frame-Options DENY SAMEORIGIN
+	}
+}
