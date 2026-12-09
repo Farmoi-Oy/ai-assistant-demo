@@ -1,6 +1,6 @@
 <div align="center">
 
-# Launchpad Assistant: Demo Kit
+# Launchpad Assistant: Free Trial
 
 **An embeddable AI assistant for your software product, running on your machine in five minutes.**
 
@@ -11,6 +11,7 @@
 
 [Get a trial key](https://launchpadstudio.net/assistant/trial) ·
 [Product page](https://launchpadstudio.net/assistant) ·
+[Docs](https://ai-assistant-docs.launchpadstudio.net/latest/) ·
 [Book a pilot](https://launchpadstudio.net/assistant) ·
 [Report an issue](../../issues)
 
@@ -72,7 +73,7 @@ The playground is a plain page with the assistant embedded. Its left panel switc
 | Your API | *Save a note: call the Berlin hotel on Friday* | Asks you to confirm, then calls the sample API. Check with *What are my notes?* |
 | MCP server | *What time is it in Tokyo?* | Calls `current_datetime` on the sample MCP server |
 | Page tools | *Make this page green* · *Show a banner saying the release is ready* | The page itself changes. The banner asks first |
-| Roles | *What is the salary band for a senior engineer?* | Ada (admin) gets the answer. Alice (member) cannot read the managers' folder |
+| Roles | Sign in as Ada, ask *What is the salary band for a senior engineer?* | Ada (admin) gets the answer. Alice (member) cannot read the managers' folder |
 | Tenants | Any question, as Bob | Bob's company (`globex`) has its own documents, notes and chats |
 
 | User | Token | Tenant | Roles |
@@ -81,7 +82,9 @@ The playground is a plain page with the assistant embedded. Its left panel switc
 | Ada | `dev-acme-admin` | acme | member, admin |
 | Bob | `dev-globex-member` | globex | member |
 
-**API:** [localhost:8002/docs](http://localhost:8002/docs). Click *Authorize* and use a token above.
+**API:** the [API reference](https://ai-assistant-docs.launchpadstudio.net/latest/api/explorer/), or try calls at [localhost:8002/api/v1/docs](http://localhost:8002/api/v1/docs): click *Authorize* and use a token above.
+
+**Docs:** embedding, identity, tools, knowledge and deployment are at [ai-assistant-docs.launchpadstudio.net](https://ai-assistant-docs.launchpadstudio.net/latest/).
 
 **Traces:** uncomment the three `AIA_LANGFUSE_` lines in `.env`, then run `docker compose --profile tracing up -d --wait`. Each run's model calls, tool calls, passages and token counts are at [localhost:3001](http://localhost:3001) (`dev@example.com` / `dev-password`).
 
@@ -178,8 +181,8 @@ Copy one preset from [`presets/`](presets) over step 2 of `.env`.
 | --- | --- | --- |
 | [`openai`](presets/openai.env) *(default)* | An OpenAI key | Quickest: one key for chat and documents |
 | [`anthropic`](presets/anthropic.env) | An Anthropic key and an OpenAI key | Best answers and tool use. OpenAI embeds the documents |
-| [`bedrock`](presets/bedrock.env) | An AWS account with the model enabled | Closest to production on AWS. Your `~/.aws` is mounted read-only |
-| [`ollama`](presets/ollama.env) | About 8 GB more memory | Fully local. Start with `--profile ollama`. Weaker with tools |
+| [`bedrock`](presets/bedrock.env) | An AWS access key, with the model and Titan embeddings enabled | Closest to production on AWS. Steps are in the preset |
+| [`ollama`](presets/ollama.env) | About 8 GB more memory | Fully local. Start with `docker compose --profile ollama up -d --wait`. Weaker with tools |
 
 After changing the embedding model, re-index: `docker compose down -v`, then start again.
 
@@ -217,6 +220,13 @@ The other logins are `viewer`, `planner` and `admin`, each with the password `<l
 
 ## Troubleshooting
 
+First look at the logs. Most problems show up in the agent or the ingest worker:
+
+```bash
+docker compose ps                                     # which service is unhealthy
+docker compose logs -f agent-service ingest-worker    # model, tool and indexing errors
+```
+
 <details>
 <summary><b>An image fails to download</b></summary>
 
@@ -230,15 +240,52 @@ Check that `AIA_LICENSE_KEY` holds the whole key on one line, then run `docker c
 </details>
 
 <details>
-<summary><b>Answers cite nothing, or the wrong text</b></summary>
+<summary><b>The assistant says it found nothing in the documents</b></summary>
 
-`docker compose logs ingest-worker` shows what was indexed. Lower `AIA_KNOWLEDGE_MIN_SCORE` for more passages, or raise it for stricter ones.
+1. Check the documents were indexed: `docker compose logs ingest-worker`.
+2. Each model scores passages differently, and passages under `AIA_KNOWLEDGE_MIN_SCORE` are dropped. The presets set a value that works. If answers still miss, lower it (try `0.2`), then `docker compose up -d`.
+3. Some folders are for certain roles only. The salary bands are for admins: sign in as Ada.
+4. After changing the embedding model, re-index: `docker compose down -v`, then start again.
 </details>
 
 <details>
-<summary><b>Bedrock returns AccessDenied</b></summary>
+<summary><b>Bedrock: "The config profile could not be found"</b></summary>
 
-Enable the model in the Bedrock console for the region in `.env`, and check your profile: `aws bedrock-runtime converse --model-id <model> --messages '[{"role":"user","content":[{"text":"hi"}]}]'`.
+The containers do not read `~/.aws`. Put an access key in `.env` (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` for temporary keys) and remove `AWS_PROFILE`. With AWS SSO, `aws configure export-credentials --format env` prints the values.
+</details>
+
+<details>
+<summary><b>Bedrock: "on-demand throughput isn't supported"</b></summary>
+
+Use an inference-profile id with the region prefix, such as `eu.amazon.nova-2-lite-v1:0`, in `AIA_BEDROCK_MODEL`. To list yours:
+
+```bash
+aws bedrock list-inference-profiles --region eu-central-1 --query 'inferenceProfileSummaries[].inferenceProfileId'
+```
+</details>
+
+<details>
+<summary><b>Bedrock: "extraneous key [cachePoint] is not permitted"</b></summary>
+
+The model does not support prompt caching. Set `AIA_BEDROCK_PROMPT_CACHE=false`. Keep it `true` only for Claude models.
+</details>
+
+<details>
+<summary><b>Bedrock: AccessDenied</b></summary>
+
+Enable both the chat model and Titan Text Embeddings V2 in the Bedrock console, in the region set in `.env`. Check the key with:
+
+```bash
+aws bedrock-runtime converse --region eu-central-1 --model-id <model> --messages '[{"role":"user","content":[{"text":"hi"}]}]'
+```
+</details>
+
+<details>
+<summary><b>Ollama: cannot connect, or the model is not found</b></summary>
+
+Start with `docker compose --profile ollama up -d --wait`. The first start downloads the models (several GB): follow it with `docker compose logs -f ollama-pull`. On a CPU, the first answer can take a minute.
+
+To use an Ollama already running on your machine, set `AIA_OLLAMA_BASE_URL=http://host.docker.internal:11434` in `.env`, start Ollama with `OLLAMA_HOST=0.0.0.0`, and `ollama pull` the two models named in `.env`.
 </details>
 
 <details>
@@ -250,7 +297,7 @@ The kit uses 8080, 8002, 8005 and 4566 (InvenTree adds 8100, 8105 and 8106). Sto
 <details>
 <summary><b>Anything else</b></summary>
 
-`docker compose ps` shows which service is unhealthy, and `docker compose logs <service>` shows why. Still stuck? [Open an issue](../../issues) with the output.
+`docker compose logs <service>` shows why a service failed. Still stuck? [Open an issue](../../issues) with the output.
 </details>
 
 ## Stop and reset

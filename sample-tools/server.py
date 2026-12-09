@@ -1,4 +1,4 @@
-"""Sample tools for the Launchpad Assistant demo kit.
+"""Sample tools for the Launchpad Assistant free trial.
 
 One small server that shows both ways to give the assistant tools:
 

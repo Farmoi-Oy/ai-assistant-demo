@@ -128,14 +128,11 @@ services:
     environment:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://agent_rw:agent_rw@postgres:5432/aia
-      AWS_CONFIG_FILE: /aws/config
-      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
     volumes:
       - ./config/tools.json:/config/tools.json:ro
       - ./config/tenant-settings.json:/config/tenant-settings.json:ro
       # Written by run.sh from the plugin's skill manifest endpoint.
       - ./.state/inventree-skill.json:/config/inventree-skill.json:ro
-      - ${HOME:-.}/.aws:/aws:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
       aws-emulator: { condition: service_healthy }
@@ -167,11 +164,8 @@ services:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://ingest_rw:ingest_rw@postgres:5432/aia
       AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS: "10"
-      AWS_CONFIG_FILE: /aws/config
-      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
     volumes:
       - ./config:/config:ro
-      - ${HOME:-.}/.aws:/aws:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
       aws-emulator: { condition: service_healthy }
