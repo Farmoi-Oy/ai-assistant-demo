@@ -40,7 +40,7 @@
 
 ## Quick start
 
-**Requirements:** Docker with Compose v2 and about 4 GB of free memory.
+**Requirements:** Docker with Compose 2.20 or newer (`docker compose version`) and about 4 GB of free memory.
 
 1. **Get a trial key** at [launchpadstudio.net/assistant/trial](https://launchpadstudio.net/assistant/trial). It is shown at once and lasts 14 days.
 
@@ -82,7 +82,7 @@ The playground is a plain page with the assistant embedded. Its left panel switc
 | Ada | `dev-acme-admin` | acme | member, admin |
 | Bob | `dev-globex-member` | globex | member |
 
-**API:** the [API reference](https://ai-assistant-docs.launchpadstudio.net/latest/api/explorer/), or try calls at [localhost:8002/api/v1/docs](http://localhost:8002/api/v1/docs): click *Authorize* and use a token above.
+**API:** [localhost:8002/api/v1/docs](http://localhost:8002/api/v1/docs). Click *Authorize* and use a token above.
 
 **Docs:** embedding, identity, tools, knowledge and deployment are at [ai-assistant-docs.launchpadstudio.net](https://ai-assistant-docs.launchpadstudio.net/latest/).
 
@@ -226,6 +226,12 @@ First look at the logs. Most problems show up in the agent or the ingest worker:
 docker compose ps                                     # which service is unhealthy
 docker compose logs -f agent-service ingest-worker    # model, tool and indexing errors
 ```
+
+<details>
+<summary><b>Compose says <code>depends_on</code> or <code>required</code> is invalid</b></summary>
+
+The kit needs Docker Compose 2.20 or newer. Check with `docker compose version` and update Docker Desktop or the Compose plugin.
+</details>
 
 <details>
 <summary><b>An image fails to download</b></summary>
