@@ -13,11 +13,6 @@ x-service: &service
   volumes: [./config:/config:ro]
   restart: unless-stopped
 
-# The services that call a model also get your ~/.aws (read-only), for the Bedrock preset.
-x-aws-volumes: &aws-volumes
-  - ./config:/config:ro
-  - ${HOME:-.}/.aws:/aws:ro
-
 x-wiring: &wiring
   AIA_PROFILE: local
   AIA_S3_ENDPOINT_URL: http://aws-emulator:4566
@@ -31,6 +26,8 @@ x-wiring: &wiring
 
 x-ready: &ready
   migrate: { condition: service_completed_successfully }
+  # With --profile ollama, wait until the models are pulled.
+  ollama-pull: { condition: service_completed_successfully, required: false }
   aws-emulator: { condition: service_healthy }
   mock-identity: { condition: service_healthy }
   sample-tools: { condition: service_healthy }
@@ -131,9 +128,6 @@ services:
     environment:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://agent_rw:agent_rw@postgres:5432/aia
-      AWS_CONFIG_FILE: /aws/config
-      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
-    volumes: *aws-volumes
     depends_on: *ready
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/agent/v1/health')"]
@@ -148,12 +142,10 @@ services:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://ingest_rw:ingest_rw@postgres:5432/aia
       AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS: ${AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS:-10}
-      AWS_CONFIG_FILE: /aws/config
-      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
-    volumes: *aws-volumes
     depends_on:
       migrate: { condition: service_completed_successfully }
       aws-emulator: { condition: service_healthy }
+      ollama-pull: { condition: service_completed_successfully, required: false }
 
   # One-shot: creates the tables, then exits.
   migrate:
