@@ -1,0 +1,205 @@
+# Optional: the assistant embedded in InvenTree (open-source inventory management, MIT), with
+# InvenTree's demo dataset. Start it with inventree/run.sh, which also loads the data.
+# It reads the kit's .env (trial key, model) and runs beside the default kit on its own ports.
+name: launchpad-inventree
+
+x-inventree-env: &inventree-env
+  INVENTREE_SITE_URL: http://localhost:8100
+  INVENTREE_ALLOWED_HOSTS: localhost,127.0.0.1,inventree-server
+  INVENTREE_TRUSTED_ORIGINS: http://localhost:8100
+  INVENTREE_USE_X_FORWARDED_HOST: "True"
+  INVENTREE_USE_X_FORWARDED_PORT: "True"
+  INVENTREE_USE_X_FORWARDED_PROTO: "True"
+  INVENTREE_WEB_PORT: "8000"
+  INVENTREE_LOG_LEVEL: WARNING
+  INVENTREE_PLUGINS_ENABLED: "True"
+  INVENTREE_AUTO_UPDATE: "True"
+  INVENTREE_DB_ENGINE: postgresql
+  INVENTREE_DB_NAME: inventree
+  INVENTREE_DB_HOST: inventree-db
+  INVENTREE_DB_PORT: "5432"
+  INVENTREE_DB_USER: inventree
+  INVENTREE_DB_PASSWORD: inventree-demo
+  INVENTREE_CACHE_ENABLED: "True"
+  INVENTREE_CACHE_HOST: inventree-cache
+  INVENTREE_CACHE_PORT: "6379"
+  # Read by our plugin (plugin/inventree_ai_assistant/plugin.py).
+  AI_ASSISTANT_INTERNAL_URL: http://inventree-server:8000
+  AI_ASSISTANT_TENANT_ID: brightforge
+
+x-inventree: &inventree
+  build: ./plugin
+  image: launchpad-inventree-server
+  environment: *inventree-env
+  volumes: [inventree-data:/home/inventree/data]
+
+x-service: &service
+  env_file: [../.env]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  restart: unless-stopped
+
+# The assistant asks InvenTree (our plugin) who a token belongs to, and calls InvenTree as the user.
+x-wiring: &wiring
+  AIA_PROFILE: local
+  AIA_S3_ENDPOINT_URL: http://aws-emulator:4566
+  AIA_SQS_ENDPOINT_URL: http://aws-emulator:4566
+  AIA_IDENTITY_URL: http://inventree-server:8000/plugin/ai-assistant/identity/
+  AIA_TOOLS_CONFIG: /config/tools.json
+  AIA_TENANT_SETTINGS_CONFIG: /config/tenant-settings.json
+  AIA_TOOL_INTERNAL_NETWORKS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+  AIA_TOOL_DIRECT_LIMIT: "20"
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+
+services:
+  # ---------- InvenTree, as its own Docker setup runs it, plus our plugin ----------
+  inventree-db:
+    image: postgres:17.12
+    environment: { POSTGRES_USER: inventree, POSTGRES_PASSWORD: inventree-demo, POSTGRES_DB: inventree }
+    volumes: [inventree-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventree -d inventree"]
+      <<: *health
+
+  inventree-cache:
+    image: redis:7.4.12-alpine
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      <<: *health
+
+  inventree-server:
+    <<: *inventree
+    depends_on:
+      inventree-db: { condition: service_healthy }
+      inventree-cache: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "invoke dev.server-health --address http://localhost:8000 || curl -fsS http://localhost:8000/api/"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  inventree-worker:
+    <<: *inventree
+    command: ["invoke", "worker"]
+    depends_on: { inventree-server: { condition: service_healthy } }
+
+  # InvenTree's reverse proxy, which also serves our side-by-side page under /assistant/.
+  inventree-proxy:
+    build: ./shell
+    image: launchpad-inventree-proxy
+    environment:
+      AI_ASSISTANT_URL: http://localhost:8105
+    depends_on: { inventree-server: { condition: service_healthy } }
+    volumes: [inventree-data:/var/www/inventree-data:ro]
+    ports: ["127.0.0.1:8100:80"]
+
+  # ---------- The assistant (the same images as the default kit) ----------
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: aia }
+    volumes:
+      - ../config/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - assistant-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aia"]
+      <<: *health
+
+  aws-emulator:
+    image: ministackorg/ministack:1.5.43
+    ports: ["127.0.0.1:8106:4566"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:4566/_ministack/health')"]
+      <<: *health
+
+  migrate:
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/platform-service:${AIA_VERSION:-latest}
+    command: ["run", "aia_adapters_postgres.migrate:main", "postgresql://aia_owner:aia_owner@postgres:5432/aia"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  agent-service:
+    <<: *service
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/agent-service:${AIA_VERSION:-latest}
+    environment:
+      <<: *wiring
+      AIA_DATABASE_URL: postgresql://agent_rw:agent_rw@postgres:5432/aia
+      AWS_CONFIG_FILE: /aws/config
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    volumes:
+      - ./config/tools.json:/config/tools.json:ro
+      - ./config/tenant-settings.json:/config/tenant-settings.json:ro
+      # Written by run.sh from the plugin's skill manifest endpoint.
+      - ./.state/inventree-skill.json:/config/inventree-skill.json:ro
+      - ${HOME:-.}/.aws:/aws:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      aws-emulator: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/agent/v1/health')"]
+      <<: *health
+
+  platform-service:
+    <<: *service
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/platform-service:${AIA_VERSION:-latest}
+    environment:
+      <<: *wiring
+      AIA_DATABASE_URL: postgresql://platform_rw:platform_rw@postgres:5432/aia
+      AIA_S3_PUBLIC_ENDPOINT_URL: http://localhost:8106
+      AIA_AGENT_URL: http://agent-service:8000/agent/v1
+    volumes: [./config:/config:ro]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      aws-emulator: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/health')"]
+      <<: *health
+
+  ingest-worker:
+    <<: *service
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/ingest-worker:${AIA_VERSION:-latest}
+    command: ["run", "aia_ingest_worker.__main__:main"]
+    environment:
+      <<: *wiring
+      AIA_DATABASE_URL: postgresql://ingest_rw:ingest_rw@postgres:5432/aia
+      AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS: "10"
+      AWS_CONFIG_FILE: /aws/config
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    volumes:
+      - ./config:/config:ro
+      - ${HOME:-.}/.aws:/aws:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      aws-emulator: { condition: service_healthy }
+
+  web-host:
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/web-host:${AIA_VERSION:-latest}
+    environment:
+      PLATFORM_URL: http://platform-service:8000
+      ASSISTANT_CONFIG: /config/assistant.config.json
+    volumes: [./config:/config:ro]
+    depends_on: { platform-service: { condition: service_healthy } }
+    ports: ["127.0.0.1:8105:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/embed').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      <<: *health
+    restart: unless-stopped
+
+  # Copies knowledge/ into the tenant's knowledge folder, then exits.
+  knowledge:
+    image: amazon/aws-cli:2.22.0
+    environment: { AWS_ACCESS_KEY_ID: test, AWS_SECRET_ACCESS_KEY: test, AWS_DEFAULT_REGION: us-east-1 }
+    volumes: [./knowledge:/knowledge:ro]
+    command: ["--endpoint-url", "http://aws-emulator:4566", "s3", "sync", "--delete", "--exclude", ".*", "/knowledge", "s3://aia-documents/brightforge/knowledge/"]
+    depends_on: { platform-service: { condition: service_healthy } }
+    profiles: [setup]
+    restart: "no"
+
+volumes:
+  inventree-data:
+  inventree-db:
+  assistant-db:

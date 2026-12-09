@@ -1,0 +1,15 @@
+{
+  "sources": [
+    {
+      "name": "inventree",
+      "kind": "http",
+      "file": "inventree-skill.json",
+      "roles": ["viewer", "purchaser", "planner"],
+      "tools": {
+        "create_purchase_order": { "roles": ["purchaser"] },
+        "create_build_order": { "roles": ["planner"] },
+        "transfer_stock": { "roles": ["purchaser", "planner"] }
+      }
+    }
+  ]
+}

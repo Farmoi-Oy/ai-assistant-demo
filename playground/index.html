@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistant playground</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --accent: #2457c5;
+      --bg: #f5f6f8; --panel: #fff; --text: #14181f; --muted: #5b6573; --line: #e2e5ea;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--accent); }
+    header { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.25rem; background: var(--panel);
+      border-bottom: 1px solid var(--line); }
+    header .logo { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 8px;
+      background: var(--accent); color: #fff; font-weight: 700; transition: background 300ms; }
+    header h1 { margin: 0; font-size: 1rem; }
+    header nav { margin-left: auto; display: flex; gap: 1.1rem; font-size: 0.9em; }
+    header nav a { text-decoration: none; }
+    header nav a.cta { padding: 0.3rem 0.8rem; border-radius: 8px; background: var(--accent); color: #fff; }
+    main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(20rem, 26rem) 1fr; gap: 1rem; padding: 1rem; }
+    aside { overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
+    section { padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    section h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .users { display: grid; gap: 0.4rem; }
+    .users button { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%;
+      padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 9px; background: none; font: inherit;
+      color: inherit; text-align: left; cursor: pointer; }
+    .users button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .users small { color: var(--muted); }
+    .tag { padding: 0 0.45rem; border-radius: 999px; background: #eef1f6; color: var(--muted); font-size: 0.75em; white-space: nowrap; }
+    .try h3 { margin: 0.8rem 0 0.3rem; font-size: 0.85rem; }
+    .try h3:first-of-type { margin-top: 0; }
+    .try ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+    .try li button { width: 100%; padding: 0.4rem 0.6rem; border: 0; border-radius: 7px; background: #f2f4f7;
+      font: inherit; font-size: 0.9em; color: inherit; text-align: left; cursor: pointer; }
+    .try li button:hover { background: #e8ecf2; }
+    .try li button.copied::after { content: "  Copied, paste it in the chat"; color: var(--accent); font-size: 0.85em; }
+    .try p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.85em; }
+    #banners { display: grid; gap: 0.4rem; }
+    #banners:empty::before { content: "Nothing yet. Ask the assistant to show a banner or change the color."; color: var(--muted); font-size: 0.9em; }
+    .banner { padding: 0.55rem 0.75rem; border-left: 4px solid var(--accent); border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 9%, transparent); animation: in 250ms ease-out; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; background: var(--panel);
+      box-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 8px 24px rgb(16 24 40 / 8%); }
+    @media (max-width: 56rem) {
+      main { grid-template-columns: 1fr; }
+      iframe { height: 40rem; }
+      header nav a:not(.cta) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">L</div>
+    <h1>Assistant playground</h1>
+    <nav>
+      <a href="http://localhost:8002/docs" target="_blank" rel="noopener">API reference</a>
+      <a href="https://github.com/Farmoi-Oy/ai-assistant-demo#readme" target="_blank" rel="noopener">Docs</a>
+      <a class="cta" href="https://launchpadstudio.net/assistant" target="_blank" rel="noopener">Book a pilot</a>
+    </nav>
+  </header>
+
+  <main>
+    <aside>
+      <section>
+        <h2>Signed in as</h2>
+        <div class="users" id="users"></div>
+      </section>
+
+      <section class="try">
+        <h2>Try it</h2>
+        <h3>Knowledge, with citations</h3>
+        <ul>
+          <li><button>What can I spend on a hotel in Berlin?</button></li>
+          <li><button>How do I report a lost laptop?</button></li>
+        </ul>
+        <h3>Tools (sample API and MCP server)</h3>
+        <ul>
+          <li><button>Save a note: call the Berlin hotel on Friday</button></li>
+          <li><button>What are my notes?</button></li>
+          <li><button>What time is it in Tokyo?</button></li>
+          <li><button>Run the slow task for 10 seconds</button></li>
+        </ul>
+        <h3>Page tools (run by this page)</h3>
+        <ul>
+          <li><button>Make this page green</button></li>
+          <li><button>Show a banner saying the release is ready</button></li>
+        </ul>
+        <h3>Roles and tenants</h3>
+        <ul>
+          <li><button>What is the salary band for a senior engineer?</button></li>
+        </ul>
+        <p>Ask this as Ada (admin), then as Alice (member), then as Bob (another company).</p>
+      </section>
+
+      <section>
+        <h2>This page</h2>
+        <div id="banners"></div>
+      </section>
+    </aside>
+
+    <iframe id="assistant" title="Assistant"></iframe>
+  </main>
+
+  <script type="module">
+    // This page is the integration example: embedding the assistant takes the iframe above and
+    // the code below. The assistant is served by web-host; embed.js connects this page to it.
+    const ASSISTANT_URL = "http://localhost:8005";
+    const { connectAssistantFrame } = await import(`${ASSISTANT_URL}/embed.js`);
+
+    // In your product the token is your signed-in user's own. Here the mock identity service
+    // knows these three (see README.md, "Users and tenants").
+    const USERS = [
+      { token: "dev-acme-member", name: "Alice", tenant: "acme", roles: ["member"] },
+      { token: "dev-acme-admin", name: "Ada", tenant: "acme", roles: ["member", "admin"] },
+      { token: "dev-globex-member", name: "Bob", tenant: "globex", roles: ["member"] },
+    ];
+    let user = USERS[0];
+
+    // Page tools: functions this page runs itself when the assistant calls them.
+    // "read" tools run at once; "write" tools ask the user to confirm first.
+    const COLORS = { blue: "#2457c5", green: "#1f8a4c", purple: "#6d3fc4", orange: "#c2570c", red: "#c02d2d" };
+    const hostFunctions = [
+      {
+        name: "get_page_context",
+        description: "Get what the user is looking at: the page and the signed-in user.",
+        mode: "read",
+        run: () => ({ page: "Assistant playground", user: user.name, tenant: user.tenant, roles: user.roles }),
+      },
+      {
+        name: "set_accent_color",
+        description: "Change the accent color of the page the user is on.",
+        mode: "read",
+        inputSchema: {
+          type: "object",
+          properties: { color: { type: "string", enum: Object.keys(COLORS) } },
+          required: ["color"],
+        },
+        run: ({ color }) => {
+          document.documentElement.style.setProperty("--accent", COLORS[color]);
+          return { color };
+        },
+      },
+      {
+        name: "show_banner",
+        description: "Show a banner with a short message on the page the user is on.",
+        mode: "write",
+        inputSchema: {
+          type: "object",
+          properties: { message: { type: "string", maxLength: 200 } },
+          required: ["message"],
+        },
+        run: ({ message }) => {
+          const banner = document.createElement("div");
+          banner.className = "banner";
+          banner.textContent = message;
+          document.getElementById("banners").prepend(banner);
+          return { shown: true };
+        },
+      },
+    ];
+
+    const frame = document.getElementById("assistant");
+    connectAssistantFrame(frame, {
+      assistantOrigin: ASSISTANT_URL,
+      getToken: () => user.token,
+      hostFunctions,
+    });
+
+    // Switching user reloads the assistant, as signing in as someone else would.
+    function signIn(next) {
+      user = next;
+      frame.src = `${ASSISTANT_URL}/embed?as=${encodeURIComponent(next.token)}`;
+      renderUsers();
+    }
+
+    // ---- Page UI below; nothing here is needed for the integration. ----
+    function renderUsers() {
+      const list = document.getElementById("users");
+      list.replaceChildren(...USERS.map((u) => {
+        const button = document.createElement("button");
+        button.setAttribute("aria-pressed", String(u === user));
+        button.innerHTML = `<span><strong></strong><br><small></small></span><span class="tag"></span>`;
+        button.querySelector("strong").textContent = u.name;
+        button.querySelector("small").textContent = `tenant ${u.tenant}`;
+        button.querySelector(".tag").textContent = u.roles.join(", ");
+        button.onclick = () => u !== user && signIn(u);
+        return button;
+      }));
+    }
+    for (const button of document.querySelectorAll(".try li button")) {
+      button.onclick = async () => {
+        try { await navigator.clipboard.writeText(button.textContent); } catch { /* clipboard is optional */ }
+        button.classList.add("copied");
+        setTimeout(() => button.classList.remove("copied"), 1800);
+      };
+    }
+    signIn(user);
+  </script>
+</body>
+</html>

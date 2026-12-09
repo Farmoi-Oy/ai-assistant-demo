@@ -1,20 +1,19 @@
-# The Launchpad assistant on your machine, for a 14-day trial. Start it with `docker compose up`
-# (see README.md). Every setting is in .env; this file only wires the services together.
+# The Launchpad Assistant on your machine, for a 14-day trial. Start: `docker compose up -d --wait`,
+# then open http://localhost:8080. Settings live in .env; this file only wires the services.
 #
-# The images come from our public registry, no account needed; they run with the trial key from
+# Our images come from a public registry and run with the trial key from
 # https://launchpadstudio.net/assistant/trial. AIA_VERSION pins a release (default: the latest).
+# Every port is published on 127.0.0.1 only: the dev tokens are public.
 
 x-service: &service
-  # Everything in .env reaches every service, so any AIA_ setting can be tried (README.md lists
-  # the useful ones). The wiring under `environment` wins over .env, so the services still find
-  # each other.
+  # Everything in .env reaches the services, so any AIA_ setting can be tried. The wiring under
+  # `environment` wins over .env, so the services still find each other.
   env_file: [.env]
   extra_hosts: ["host.docker.internal:host-gateway"]
   volumes: [./config:/config:ro]
   restart: unless-stopped
 
-# Only the services that call a model get your AWS credentials (read-only), for Bedrock.
-# AWS_PROFILE in .env picks the profile.
+# The services that call a model also get your ~/.aws (read-only), for the Bedrock preset.
 x-aws-volumes: &aws-volumes
   - ./config:/config:ro
   - ${HOME:-.}/.aws:/aws:ro
@@ -27,103 +26,90 @@ x-wiring: &wiring
   AIA_TOOLS_CONFIG: /config/tools.json
   AIA_TENANT_SETTINGS_CONFIG: /config/tenant-settings.json
   AIA_TOOL_INTERNAL_NETWORKS: 172.16.0.0/12,192.168.0.0/16
+  # Offer all tools of a small catalog at once (no tool search step).
+  AIA_TOOL_DIRECT_LIMIT: ${AIA_TOOL_DIRECT_LIMIT:-10}
 
 x-ready: &ready
   migrate: { condition: service_completed_successfully }
   aws-emulator: { condition: service_healthy }
   mock-identity: { condition: service_healthy }
+  sample-tools: { condition: service_healthy }
 
-# Ports are published on 127.0.0.1 only: the dev tokens are public, so nothing here should be
-# reachable from your network.
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
+  # ---------------------------------------------------------------------------------------------
+  # What you look at
+  # ---------------------------------------------------------------------------------------------
+
+  # The playground: a plain page that embeds the assistant (playground/index.html is the example).
+  playground:
+    image: nginx:1.29-alpine
+    volumes: [./playground:/usr/share/nginx/html:ro]
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: { web-host: { condition: service_healthy } }
+    restart: unless-stopped
+
+  # The chat panel your product embeds (/embed), and the script that connects a page to it (/embed.js).
+  web-host:
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/web-host:${AIA_VERSION:-latest}
     environment:
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: aia
-    volumes:
-      - ./config/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      - postgres-data:/var/lib/postgresql/data
+      PLATFORM_URL: http://platform-service:8000
+      ASSISTANT_CONFIG: /config/assistant.config.json
+    volumes: [./config:/config:ro]
+    depends_on: { platform-service: { condition: service_healthy } }
+    ports: ["127.0.0.1:8005:3000"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d aia"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/embed').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      <<: *health
+    restart: unless-stopped
 
-  # Stands in for S3 and SQS, so nothing here needs an AWS account (only the bedrock preset does). Published so a
-  # browser can upload attachments, and you can drop files in the knowledge folder (README.md).
-  aws-emulator:
-    image: ministackorg/ministack:1.5.43
-    ports: ["127.0.0.1:4566:4566"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:4566/_ministack/health')"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+  # ---------------------------------------------------------------------------------------------
+  # Stand-ins for your product (replace these when you connect your own)
+  # ---------------------------------------------------------------------------------------------
 
-  # Optional: a local model with no API key (`docker compose --profile ollama up`). Pulls the
-  # models named in .env on first start, which takes a while. See README.md for a GPU.
-  ollama:
-    image: ollama/ollama:0.40.14
-    profiles: [ollama]
-    volumes: [ollama-models:/root/.ollama]
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-  ollama-pull:
-    image: ollama/ollama:0.40.14
-    profiles: [ollama]
-    environment: { OLLAMA_HOST: "http://ollama:11434" }
-    entrypoint: ["sh", "-c", "ollama pull ${AIA_OLLAMA_MODEL:-qwen3:8b} && ollama pull ${AIA_EMBEDDING_MODEL:-bge-m3}"]
-    depends_on: { ollama: { condition: service_healthy } }
-    restart: "no"
-
-  # One-shot: creates the tables, then exits.
-  migrate:
-    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/platform-service:${AIA_VERSION:-latest}
-    command: ["run", "aia_adapters_postgres.migrate:main", "postgresql://aia_owner:aia_owner@postgres:5432/aia"]
-    depends_on: { postgres: { condition: service_healthy } }
-    restart: "no"
-
-  # Stands in for your product's login: answers who a token belongs to. The dev tokens are in
-  # README.md. In a real deployment your backend answers this (one endpoint).
+  # Your identity endpoint: tells the assistant who a token belongs to (user, tenant, roles).
   mock-identity:
     image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/mock-identity:${AIA_VERSION:-latest}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+      <<: *health
 
-  # Stands in for your product's API: tasks the assistant can list, create and close as tools.
-  demo-app:
-    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/demo-app:${AIA_VERSION:-latest}
-    ports: ["127.0.0.1:8004:8000"]
+  # Your tools: a sample HTTP API (notes) and a sample MCP server, in sample-tools/server.py.
+  sample-tools:
+    build: ./sample-tools
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+      <<: *health
+    restart: unless-stopped
 
-  agent-service:
-    <<: *service
-    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/agent-service:${AIA_VERSION:-latest}
+  # Your documents: copies knowledge/<tenant>/ into each tenant's knowledge folder, then exits.
+  # The ingest worker indexes what changed. Run again after editing: `docker compose up knowledge`.
+  knowledge:
+    image: amazon/aws-cli:2.22.0
     environment:
-      <<: *wiring
-      AIA_DATABASE_URL: postgresql://agent_rw:agent_rw@postgres:5432/aia
-      AWS_CONFIG_FILE: /aws/config
-      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
-    volumes: *aws-volumes
-    depends_on: *ready
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/agent/v1/health')"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    volumes: [./knowledge:/knowledge:ro]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for dir in /knowledge/*/; do
+          tenant=$$(basename "$$dir")
+          aws --endpoint-url http://aws-emulator:4566 s3 sync --delete --exclude '.*' "$$dir" "s3://aia-documents/$$tenant/knowledge/"
+        done
+    depends_on: { platform-service: { condition: service_healthy } }
+    restart: "no"
 
-  # The public API (http://localhost:8002/docs). Your product talks to this one.
+  # ---------------------------------------------------------------------------------------------
+  # The assistant
+  # ---------------------------------------------------------------------------------------------
+
+  # The public API (http://localhost:8002/docs). Your product's backend can call it directly.
   platform-service:
     <<: *service
     image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/platform-service:${AIA_VERSION:-latest}
@@ -136,11 +122,24 @@ services:
     ports: ["127.0.0.1:8002:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/health')"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
+      <<: *health
 
-  # Reads and indexes documents: drop files in the knowledge folder (README.md, "Knowledge").
+  # Runs the assistant: model, tools, knowledge search. Private: only the platform calls it.
+  agent-service:
+    <<: *service
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/agent-service:${AIA_VERSION:-latest}
+    environment:
+      <<: *wiring
+      AIA_DATABASE_URL: postgresql://agent_rw:agent_rw@postgres:5432/aia
+      AWS_CONFIG_FILE: /aws/config
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    volumes: *aws-volumes
+    depends_on: *ready
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/agent/v1/health')"]
+      <<: *health
+
+  # Reads, chunks and indexes documents.
   ingest-worker:
     <<: *service
     image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/ingest-worker:${AIA_VERSION:-latest}
@@ -148,7 +147,7 @@ services:
     environment:
       <<: *wiring
       AIA_DATABASE_URL: postgresql://ingest_rw:ingest_rw@postgres:5432/aia
-      AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS: ${AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS:-30}
+      AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS: ${AIA_KNOWLEDGE_SWEEP_INTERVAL_SECONDS:-10}
       AWS_CONFIG_FILE: /aws/config
       AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
     volumes: *aws-volumes
@@ -156,18 +155,87 @@ services:
       migrate: { condition: service_completed_successfully }
       aws-emulator: { condition: service_healthy }
 
-  # The chat UI, and a demo product page with the assistant embedded: http://localhost:8005/demo
-  web-host:
-    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/web-host:${AIA_VERSION:-latest}
+  # One-shot: creates the tables, then exits.
+  migrate:
+    image: ${AIA_REGISTRY:-public.ecr.aws/s8b6h4h4/assistant-release}/platform-service:${AIA_VERSION:-latest}
+    command: ["run", "aia_adapters_postgres.migrate:main", "postgresql://aia_owner:aia_owner@postgres:5432/aia"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
     environment:
-      PLATFORM_URL: http://platform-service:8000
-      ASSISTANT_CONFIG: /config/assistant.config.json
-      ASSISTANT_DEMO: "1"
-    volumes: [./config:/config:ro]
-    depends_on: { platform-service: { condition: service_healthy } }
-    ports: ["127.0.0.1:8005:3000"]
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: aia
+    volumes:
+      - ./config/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aia"]
+      <<: *health
+
+  # Local S3 and SQS for documents, so only the Bedrock preset needs an AWS account. Published
+  # so the browser can upload chat attachments.
+  aws-emulator:
+    image: ministackorg/ministack:1.5.43
+    ports: ["127.0.0.1:4566:4566"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:4566/_ministack/health')"]
+      <<: *health
+
+  # ---------------------------------------------------------------------------------------------
+  # Optional
+  # ---------------------------------------------------------------------------------------------
+
+  # --profile ollama: a local model, no API key. Pulls the models named in .env first.
+  ollama:
+    image: ollama/ollama:0.40.14
+    profiles: [ollama]
+    volumes: [ollama-models:/root/.ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      <<: *health
+  ollama-pull:
+    image: ollama/ollama:0.40.14
+    profiles: [ollama]
+    environment: { OLLAMA_HOST: "http://ollama:11434" }
+    entrypoint: ["sh", "-c", "ollama pull ${AIA_OLLAMA_MODEL:-qwen3:8b} && ollama pull ${AIA_EMBEDDING_MODEL:-bge-m3}"]
+    depends_on: { ollama: { condition: service_healthy } }
+    restart: "no"
+
+  # --profile tracing: Langfuse at http://localhost:3001 (dev@example.com / dev-password), with
+  # every run's model calls, tool calls, retrieved passages and token counts.
+  langfuse:
+    image: langfuse/langfuse:2.95.11
+    profiles: [tracing]
+    environment:
+      DATABASE_URL: postgresql://langfuse:langfuse@langfuse-db:5432/langfuse
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: local-only-secret
+      SALT: local-only-salt
+      TELEMETRY_ENABLED: "false"
+      LANGFUSE_INIT_ORG_ID: local
+      LANGFUSE_INIT_ORG_NAME: Local
+      LANGFUSE_INIT_PROJECT_ID: assistant
+      LANGFUSE_INIT_PROJECT_NAME: Assistant
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-local
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-local
+      LANGFUSE_INIT_USER_EMAIL: dev@example.com
+      LANGFUSE_INIT_USER_NAME: Dev
+      LANGFUSE_INIT_USER_PASSWORD: dev-password
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: { langfuse-db: { condition: service_healthy } }
     restart: unless-stopped
+  langfuse-db:
+    image: postgres:16
+    profiles: [tracing]
+    environment: { POSTGRES_USER: langfuse, POSTGRES_PASSWORD: langfuse, POSTGRES_DB: langfuse }
+    volumes: [langfuse-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      <<: *health
 
 volumes:
   postgres-data:
   ollama-models:
+  langfuse-data:

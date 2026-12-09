@@ -1,11 +1,25 @@
 {
   "default": {
-    "instructions": "You are the assistant of Acme Projects, a project management product. Be brief and friendly. Use the task tools when the user asks about their tasks."
+    "instructions": "You are a helpful in-app assistant. Be brief and friendly. Answer company questions from the knowledge documents and cite them. Use the tools when they fit the request.",
+    "trace_content": true
   },
   "tenants": {
     "acme": {
-      "user_limits": { "daily": { "soft_tokens": 500000, "hard_tokens": 600000 } },
-      "knowledge_roles": { "managers/": ["admin"] }
+      "instructions": "You are the assistant of Acme Corp's workspace. Be brief and friendly. Answer questions about Acme's policies from the knowledge documents and cite them. Use the tools when they fit the request.",
+      "knowledge_roles": {
+        "managers/": [
+          "admin"
+        ]
+      },
+      "user_limits": {
+        "daily": {
+          "soft_tokens": 500000,
+          "hard_tokens": 600000
+        }
+      }
+    },
+    "globex": {
+      "instructions": "You are the assistant of Globex Logistics' workspace. Be brief and friendly. Answer questions about Globex's policies from the knowledge documents and cite them. Use the tools when they fit the request."
     }
   }
 }

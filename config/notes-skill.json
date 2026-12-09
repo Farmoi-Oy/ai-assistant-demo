@@ -1,0 +1,39 @@
+{
+  "description": "The user's personal notes, kept by the sample API in sample-tools/server.py.",
+  "base_url": "http://sample-tools:8000",
+  "auth": { "mode": "none" },
+  "tools": [
+    {
+      "name": "list_notes",
+      "description": "List the user's notes, newest last.",
+      "mode": "read",
+      "method": "GET",
+      "path": "/notes",
+      "input_schema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "add_note",
+      "description": "Save a short note for the user.",
+      "mode": "write",
+      "method": "POST",
+      "path": "/notes",
+      "input_schema": {
+        "type": "object",
+        "properties": { "text": { "type": "string", "description": "The note's text." } },
+        "required": ["text"]
+      }
+    },
+    {
+      "name": "delete_note",
+      "description": "Delete one of the user's notes by its id.",
+      "mode": "write",
+      "method": "DELETE",
+      "path": "/notes/{note_id}",
+      "input_schema": {
+        "type": "object",
+        "properties": { "note_id": { "type": "string" } },
+        "required": ["note_id"]
+      }
+    }
+  ]
+}

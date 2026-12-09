@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>InvenTree</title>
+    <style>
+      :root { --dock-width: 420px; --surface: #ffffff; --text: #1f2328; --border: #d8dee4; --accent: #4263eb; }
+      @media (prefers-color-scheme: dark) {
+        :root { --surface: #1a1b1e; --text: #e6e6e6; --border: #373a40; }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body { display: flex; overflow: hidden; background: var(--surface); color: var(--text); font: 14px system-ui, sans-serif; }
+      iframe { display: block; width: 100%; height: 100%; border: 0; }
+      #app { flex: 1; min-width: 0; }
+      #divider { width: 6px; cursor: col-resize; border-left: 1px solid var(--border); touch-action: none; }
+      #divider:hover, #divider:focus-visible, .resizing #divider { background: var(--accent); outline: 0; }
+      .resizing { cursor: col-resize; user-select: none; }
+      .resizing iframe { pointer-events: none; }
+      #dock { display: flex; flex-direction: column; width: var(--dock-width); min-height: 0; background: var(--surface); }
+      #dock header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid var(--border); font-weight: 600; }
+      button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+      button:focus-visible { outline: 2px solid var(--accent); }
+      #assistant { flex: 1; min-height: 0; }
+      #notice { margin: 0; padding: 16px; }
+      #notice:not([hidden]) + #assistant { display: none; }
+      #show { position: fixed; right: 16px; bottom: 16px; padding: 10px 16px; color: #ffffff; background: var(--accent); border: 0; box-shadow: 0 2px 10px rgb(0 0 0 / 30%); }
+      [data-dock="open"] #show { display: none; }
+      [data-dock="closed"] #dock, [data-dock="closed"] #divider { display: none; }
+      /* No room for both: the assistant lies over InvenTree until it is hidden. */
+      @media (max-width: 760px) {
+        #divider { display: none; }
+        #dock { position: fixed; inset: 0 0 0 auto; width: min(100%, 420px); box-shadow: 0 0 24px rgb(0 0 0 / 35%); }
+      }
+    </style>
+  </head>
+  <body data-dock="open">
+    <iframe id="app" title="InvenTree"></iframe>
+    <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the assistant" tabindex="0"></div>
+    <aside id="dock" aria-label="Assistant">
+      <header><span>Assistant</span><button id="hide" type="button">Hide</button></header>
+      <p id="notice" role="status">Connecting…</p>
+      <div id="assistant"></div>
+    </aside>
+    <button id="show" type="button">Assistant</button>
+    <script type="module" src="/assistant/shell.js"></script>
+  </body>
+</html>

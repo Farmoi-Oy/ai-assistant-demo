@@ -1,0 +1,18 @@
+[project]
+name = "inventree-ai-assistant"
+version = "0.1.0"
+description = "InvenTree plugin that embeds the assistant: its identity endpoint and its tools."
+requires-python = ">=3.11"
+license = "MIT"
+# Django and InvenTree come with the server it is installed into.
+dependencies = ["requests"]
+
+[project.entry-points."inventree_plugins"]
+AIAssistantPlugin = "inventree_ai_assistant.plugin:AIAssistantPlugin"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["inventree_ai_assistant"]

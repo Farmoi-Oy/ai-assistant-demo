@@ -1,5 +1,22 @@
 {
   "sources": [
-    { "name": "demo", "kind": "http", "file": "demo-skill.json", "roles": ["member"] }
+    {
+      "name": "notes",
+      "kind": "http",
+      "file": "notes-skill.json",
+      "roles": ["member"]
+    },
+    {
+      "name": "sample",
+      "kind": "mcp",
+      "config": { "url": "http://sample-tools:8000/mcp", "auth": { "mode": "none" } },
+      "roles": ["member"],
+      "tools": {
+        "echo": { "mode": "read", "confirm": false },
+        "current_datetime": { "mode": "read", "confirm": false },
+        "slow_task": { "mode": "read", "confirm": false },
+        "fail_on_purpose": { "mode": "read", "confirm": false }
+      }
+    }
   ]
 }
