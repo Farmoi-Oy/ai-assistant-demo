@@ -16,6 +16,8 @@
 [Book a pilot](https://launchpadstudio.net/assistant) ·
 [Report an issue](../../issues)
 
+<img src="docs/preview.png" alt="The Launchpad Assistant chat panel answering a question with a citation" width="720">
+
 </div>
 
 ---
