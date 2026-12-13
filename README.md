@@ -2,7 +2,7 @@
 
 # Launchpad Assistant: Free Trial
 
-**An embeddable AI assistant for your software product, running on your machine in five minutes.**
+**An embeddable AI copilot / assistant for your software product. Try it on your machine in five minutes, then deploy it on your own servers.**
 
 [![Kit license: MIT](https://img.shields.io/badge/kit%20license-MIT-blue.svg)](LICENSE)
 [![Images: 14-day trial](https://img.shields.io/badge/images-14--day%20trial-orange.svg)](TRIAL-LICENSE.md)
@@ -12,6 +12,7 @@
 [Get a trial key](https://launchpadstudio.net/assistant/trial) ·
 [Product page](https://launchpadstudio.net/assistant) ·
 [Docs](https://ai-assistant-docs.launchpadstudio.net/latest/) ·
+[Releases](../../releases) ·
 [Book a pilot](https://launchpadstudio.net/assistant) ·
 [Report an issue](../../issues)
 
@@ -29,6 +30,8 @@
 - [After the trial](#after-the-trial)
 
 ## What you get
+
+A self-hosted AI copilot you embed in your own app: it answers from your documents, acts through your APIs as the signed-in user, and runs on your servers, in your cloud account or on-premises. This repository is the free 14-day trial.
 
 | | |
 | --- | --- |
@@ -114,7 +117,7 @@ flowchart LR
 | `knowledge` | Copies [`knowledge/`](knowledge) into document storage, then exits | Your documents |
 | `postgres`, `aws-emulator` | Database and local S3 | Your cloud's |
 
-Ports listen on `127.0.0.1` only. In production the same images run in your own cloud account or cluster.
+Ports listen on `127.0.0.1` only. In production the same images run on your own servers: your cloud account, your cluster or on-premises.
 
 ## Make it yours
 
@@ -171,7 +174,7 @@ Set `AIA_IDENTITY_URL` in `compose.yaml` to your endpoint. The InvenTree example
 
 ### Settings
 
-Step 3 of `.env` lists the useful settings with their defaults: knowledge search, tools, token caps, run limits, uploads and tracing. `AIA_VERSION` pins a release.
+Step 3 of `.env` lists the useful settings with their defaults: knowledge search, tools, token caps, run limits, uploads and tracing. `AIA_VERSION` pins a release; see the [releases](../../releases) for what changed.
 
 ## Choose a model
 
